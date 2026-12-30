@@ -1,0 +1,10 @@
+node_modules/
+work/
+*.mov
+*.zip
+.env*
+.DS_Store
+Thumbs.db
+*.log
+*-project.json
+*-sheet.*

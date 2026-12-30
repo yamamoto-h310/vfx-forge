@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>VFX FORGE — ゲーム・放送エフェクト制作</title>
+  <meta name="description" content="ゲームと放送向けの124種類のエフェクトをブラウザで編集。色、粒子、動きを調整して透過PNGシートと透過MOVで保存できます。" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 56 56'%3E%3Crect width='56' height='56' rx='12' fill='%2312161e'/%3E%3Cpath d='M28 6v44M6 28h44M13 13l30 30M13 43l30-30' stroke='%23ba93ff' stroke-width='3'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="./styles.css" />
+  <link rel="stylesheet" href="./extra.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand"><span class="brand-mark">✳</span><div><strong>VFX FORGE</strong><small>EFFECT STUDIO</small></div></div>
+      
+      <div class="top-actions"><span class="autosave"><span class="pulse-dot"></span> <span id="runtimeLabel">ローカル編集</span></span><button id="saveProject" class="header-button">設定を保存</button><label class="header-button file-button">設定を開く<input id="loadProject" type="file" accept="application/json,.json" hidden /></label></div>
+    </header>
+
+    <div class="workspace">
+      <aside class="sidebar">
+        <div class="side-heading"><span>LIBRARY</span><span class="tiny-count">06</span></div>
+        <div class="side-intro">エフェクトを選ぶ</div>
+        <div class="library-scope"><button id="scopeGame" aria-pressed="true">ゲーム 100</button><button id="scopeBroadcast" aria-pressed="false">放送 24</button></div>
+        <div id="presets" class="preset-list"></div>
+        <button id="randomize" class="random-button"><span class="random-icon">✦</span><span><b>おまかせ生成</b><small>種類・色・形をランダムに</small></span><span class="chevron">↗</span></button>
+        <div class="sidebar-note"><span class="note-icon">ⓘ</span><p>プリセットを選んでから、右側で色や粒子量を調整できます。変更はすぐプレビューに反映されます。</p></div>
+      </aside>
+
+      <main class="studio">
+        <div class="studio-toolbar"><div class="breadcrumb">WORKSPACE <span>／</span> <strong id="effectTitle">蒼炎の斬撃</strong></div><div class="toolbar-right"><span class="render-badge"><span></span> REALTIME PREVIEW</span><button id="backgroundToggle" class="mini-button" title="背景を切り替え">▦ <span>背景</span></button></div></div>
+        <section class="stage-wrap" aria-label="エフェクトのプレビュー"><div id="stage" class="stage checker"><div class="stage-grid"></div><div class="axis-line axis-h"></div><div class="axis-line axis-v"></div><div class="center-cross">+</div><canvas id="preview" width="720" height="720"></canvas><canvas id="flowOverlay" width="720" height="720" aria-label="揺らぎ範囲のペイント" hidden></canvas><div id="flowEditNote" hidden>水色 = 動く範囲 ／ 編集用の原画を表示中</div><div id="broadcastGuideNote" hidden>合成ガイド表示中 · 素材には入りません</div><div class="stage-corner bl">X 0.00 <span>Y 0.00</span></div><div class="stage-corner br" id="stageResolution">512 × 512 PX</div></div></section>
+        <div class="timeline"><button id="playToggle" class="play-button" aria-label="一時停止">Ⅱ</button><button id="restart" class="text-button" title="最初から再生">↺</button><span id="currentTime" class="time-label">0.00</span><input id="scrub" type="range" min="0" max="1000" value="0" aria-label="再生位置" /><span id="totalTime" class="time-label muted">1.20s</span><span class="fps-tag" id="previewFps" title="実測プレビュー">— FPS</span></div>
+        <div class="bottom-hint"><span class="hint-key">SPACE</span> 再生 / 一時停止 <span class="hint-sep">·</span> <span class="hint-key">R</span> 最初から <span class="hint-sep">·</span> 透過背景の素材として書き出せます</div>
+      </main>
+
+      <aside class="inspector"><div class="inspector-head"><div><span class="eyebrow">INSPECTOR</span><h1>エフェクト設定</h1></div><span class="head-icon">☷</span></div>
+        <div class="panel-scroll">
+          <div class="section-title"><span class="section-index">01</span> 基本設定</div>
+          <label class="field-label" for="effectType">エフェクトの種類</label><div class="select-wrap"><select id="effectType"></select></div>
+          <div class="color-row"><div><label class="field-label" for="primary">メインカラー</label><div class="color-control"><input id="primary" type="color" /><span id="primaryHex"></span></div></div><div><label class="field-label" for="secondary">アクセント</label><div class="color-control"><input id="secondary" type="color" /><span id="secondaryHex"></span></div></div></div>
+          <div id="broadcastControls" hidden>
+            <p id="broadcastDescription" class="broadcast-description"></p>
+            <div class="finish-controls">
+              <div>光と粒子のプリセット</div>
+              <div class="finish-options" role="group" aria-label="光と粒子のプリセット">
+                <button data-finish="quiet">控えめ</button>
+                <button data-finish="base">標準</button>
+                <button data-finish="gala">華やか</button>
+              </div>
+            </div>
+            <label class="guide-check"><input type="checkbox" id="compositeGuide" checked /> 合成ガイドを表示（書き出しには入りません）</label>
+            <input id="guideText" type="text" value="今週のハイライト" maxlength="40" aria-label="確認用テロップ" />
+            <div class="guide-image-controls"><label class="header-button file-button">合成する画像を読み込む<input id="loadGuideImage" type="file" accept="image/png,image/jpeg,image/webp" hidden></label><button id="clearGuideImage" class="text-button" hidden>画像を外す</button><p id="guideImageName" class="export-note">透過PNGのテロップやCGを合成確認できます</p><p class="export-note">確認専用です。画像は素材や設定ファイルに入りません。</p></div>
+            <label id="fixedGuideLabel" class="guide-check" hidden><input id="fixedGuide" type="checkbox" /> 読込画像を画面に固定して、効果だけを動かす</label>
+            <div class="slider-field"><div><label for="posX">位置 X</label><output id="posXValue"></output></div><input id="posX" type="range" min="-45" max="45" step="1" /></div>
+            <div class="slider-field"><div><label for="posY">位置 Y</label><output id="posYValue"></output></div><input id="posY" type="range" min="-45" max="45" step="1" /></div>
+            <div class="slider-field"><div><label for="spreadX">横幅</label><output id="spreadXValue"></output></div><input id="spreadX" type="range" min="40" max="160" step="1" /></div>
+            <div class="slider-field"><div><label for="spreadY">高さ</label><output id="spreadYValue"></output></div><input id="spreadY" type="range" min="40" max="160" step="1" /></div>
+            <div class="broadcast-layer"><label class="field-label" for="layerMode">合成レイヤー</label><div class="select-wrap"><select id="layerMode"><option value="all">全体</option><option value="front">前景だけ（CGの上）</option><option value="back">後景だけ（CGの下）</option></select></div><p class="export-note">前景と後景を別々に書き出し、その間にCGを挟むと奥行きを表現できます。</p></div>
+            <p class="export-note"></p>
+            <div class="broadcast-advanced-heading">質感・構成・タイミング</div><div id="broadcastAdvanced"></div><button id="resetBroadcastDetails" class="reroll-button">詳細調整をテンプレートに戻す</button>
+          </div>
+          <div class="section-title spaced"><span class="section-index">02</span> 形と動き</div>
+          <div class="slider-field"><div><label for="scale">大きさ</label><output id="scaleValue"></output></div><input id="scale" type="range" min="45" max="150" step="1" /></div>
+          <div class="slider-field"><div><label for="amount">エフェクトの量</label><output id="amountValue"></output></div><input id="amount" type="range" min="10" max="150" step="1" /></div>
+          <div class="slider-field"><div><label for="glow">発光の強さ</label><output id="glowValue"></output></div><input id="glow" type="range" min="0" max="100" step="1" /></div>
+          <div class="slider-field"><div><label for="flow">流れ・揺らぎ</label><output id="flowValue"></output></div><input id="flow" type="range" min="0" max="100" step="1" /></div>
+          <div class="flow-area">
+            <label class="field-label" for="flowRegion">揺らぎをかける範囲</label>
+            <div class="select-wrap"><select id="flowRegion"><option value="all">全体</option><option value="outer">外周だけ</option><option id="flowTailOption" value="tail">尾だけ（魔法弾）</option><option value="custom">塗った範囲</option></select></div>
+            <button id="flowEdit" class="reroll-button" aria-pressed="false">範囲を塗って指定</button>
+            <div id="flowTools" hidden>
+              <div class="flow-buttons"><button id="flowPaint" aria-pressed="true">動かす</button><button id="flowErase" aria-pressed="false">保護する</button></div>
+              <div class="slider-field"><div><label for="flowBrush">ブラシの大きさ</label><output id="flowBrushValue">24%</output></div><input id="flowBrush" type="range" min="4" max="60" value="24" /></div>
+              <div class="slider-field"><div><label for="flowSoftness">境界のぼかし</label><output id="flowSoftnessValue">60%</output></div><input id="flowSoftness" type="range" min="5" max="100" value="60" /></div>
+              <div class="flow-buttons"><button id="flowUndo" disabled>ひとつ戻す</button><button id="flowClear">全て保護</button></div>
+              <p class="export-note">プレビューをドラッグ。水色の部分だけ揺らぎます。「全体」から編集すると、全て保護した状態で始まります。</p>
+            </div>
+            <p class="export-note">本体の変形範囲です。発生・消失や粒子の移動は続きます。</p>
+          </div>
+          <p id="projectileHint" class="export-note" hidden>魔法弾の位置は固定。初期設定は芯を保護して尾だけを動かします。移動は書き出し後に付けられます。</p>
+          <div class="slider-field"><div><label for="rotation">角度</label><output id="rotationValue"></output></div><input id="rotation" type="range" min="-180" max="180" step="1" /></div>
+          <div class="slider-field"><div><label for="attack">発生のキレ</label><output id="attackValue"></output></div><input id="attack" type="range" min="0" max="100" step="1" /></div>
+          <div class="slider-field"><div><label for="linger">余韻</label><output id="lingerValue"></output></div><input id="linger" type="range" min="0" max="100" step="1" /></div>
+          <div class="slider-field"><div><label for="duration">再生時間</label><output id="durationValue"></output></div><input id="duration" type="range" min="40" max="300" step="5" /></div>
+          <button id="reroll" class="reroll-button">✧ <span>粒子の配置を変える</span></button>
+          <div class="section-title spaced"><span class="section-index">03</span> 書き出し</div>
+          <label class="field-label" for="exportSize">1コマの解像度</label><div class="select-wrap"><select id="exportSize"><option value="256">256 × 256 px</option><option value="512" selected>512 × 512 px</option></select></div>
+          <label class="field-label" for="exportFps">なめらかさ</label><div class="select-wrap"><select id="exportFps"><option value="60" selected>60 fps（なめらか）</option><option value="30">30 fps（軽量）</option><option value="59.94">59.94 fps（放送向け）</option><option value="29.97">29.97 fps（放送向け）</option></select></div>
+          <div id="broadcastVideo" hidden><label class="field-label" for="videoSize">透過MOVの解像度</label><div class="select-wrap"><select id="videoSize"><option value="fhd">Full HD · 1920 × 1080</option><option value="hd">HD · 1280 × 720</option><option value="sheet">PNGの1コマと同じ</option></select></div><p class="export-note">PNGシートは長辺256/512px、MOVは選択した動画解像度。プログレッシブ出力です。</p></div>
+          <div class="export-info"><div><span>フレーム</span><strong id="frameInfo">36 枚</strong></div><div><span>形式</span><strong id="exportFormat">RGBA / 60 FPS</strong></div></div>
+          <button id="exportSheet" class="export-primary"><span>▦</span> スプライトシートを保存 <span class="arrow">↓</span></button>
+          <button id="exportMetadata" class="metadata-button" disabled>配置JSONを保存</button>
+          <button id="exportVideo" class="export-secondary"><span>▣</span> 透過MOV動画を保存 <span class="arrow">↓</span></button>
+          <p id="movieNote" class="export-note">PNGは透明背景。MOVはProRes 4444で、PCにFFmpegが必要です。</p>
+          <a id="localLink" href="https://github.com/yamamoto-h310/vfx-forge#readme" target="_blank" rel="noopener" hidden>ローカル版と使い方 ↗</a>
+          <div id="status" class="status" role="status" aria-live="polite">準備完了</div>
+        </div>
+      </aside>
+    </div>
+  </div>
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
+
